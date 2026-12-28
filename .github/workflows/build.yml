@@ -1,0 +1,34 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unzip project
+        run: |
+          unzip -oq "$(ls -t *.zip | head -n 1)"
+          cp -a Cam4K/. . && rm -rf Cam4K
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - run: gradle assembleDebug --stacktrace
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk mycam4K.apk
+          TAG="v$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          gh release create "$TAG" mycam4K.apk \
+            --title "my cam4K $TAG" \
+            --notes "APK" \
+            --target "$GITHUB_SHA"
